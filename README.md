@@ -91,7 +91,7 @@ py web/server.py          # http://127.0.0.1:8770
 
 ```powershell
 py -m pip install -r requirements.txt
-py -m pytest -q                       # 40 tests; the browser tests skip if no browser is available
+py -m pytest -q                       # 41 tests; the browser tests skip if no browser is available
 py -m playwright install chromium     # once, for the browser tests
 SCREENSHOTS=docs/img py -m pytest tests/test_web_e2e.py     # regenerate the screenshots
 py -m grounded.evaluate
