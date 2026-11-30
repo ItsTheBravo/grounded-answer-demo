@@ -108,7 +108,10 @@ py -m grounded.evaluate --anthropic
 py -m grounded.evaluate_rag --anthropic
 ```
 
-The Anthropic adapters are unit-tested against a fake client. I have not run them against the live API in this repository, so treat any live result as yours to measure.
+The Anthropic adapters are unit-tested against a fake client. **No live-model result is published here yet.** The manual
+workflow `real-model-eval.yml` runs both harnesses against a real model using a repository secret named `ANTHROPIC_API_KEY`
+(it sends only the synthetic data in this repository) and uploads the output as an artifact. When a run has been done and
+checked, its numbers and date will go in the Results section; until then treat any live result as yours to measure.
 
 ## Responsible use
 
