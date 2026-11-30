@@ -1,76 +1,110 @@
-# Grounded LLM assistant: guard, evaluation and approvals
+# Grounded answers: exact figures, cited documents, a guard, an evaluation harness and approvals
 
-A small, fully testable pattern for putting a language model in front of figures that must be exact: retrieve the facts,
-let the model draft an answer from only those facts, check the draft, retry once with the reasons, and otherwise fall back
-to fixed text built by code. All data is synthetic and invented. The tests and the evaluation run offline with stand-in
-models; a real Anthropic adapter is included and switches on with an API key.
+A small, fully tested pattern for putting a language model in front of facts that must not drift. It has two halves:
 
-It comes from two real lessons in my own work: a deterministic field-rep assistant where no AI writes the numbers, and an
-experiment where a small model kept every figure but changed the meaning ("€28 a month at stake" became "costs €28 a
-month"). So the model here never gets the last word on a fact.
+- **Store figures (structured):** deterministic retrieval of exact facts, a model drafts from only those facts, a guard checks every figure and name, one retry with the reasons, then fixed text built by code.
+- **Handbook (documents):** a vector index over policy text (RAG) with citations, the same retry-then-fallback loop, and a guard that checks citations, figures and sentence-level support.
+
+All data is synthetic and invented. The tests, the evaluation and the web demo run offline with stand-in models, including deliberately bad ones, so the guard is shown working. Real adapters (Anthropic for generation, sentence-transformers for embeddings) are included and switch on with a key or a package.
+
+![A bad model is caught and replaced by the facts](docs/img/02-bad-model-caught.png)
+
+## Why two retrieval styles
+
+Figures and policy text fail differently. A figure must never be paraphrased, so the structured side retrieves by exact keys: no embeddings, so a miss is easy to debug and the same question always returns the same facts. Policy text is unstructured, and the right paragraph has to be found by similarity, so the handbook side uses a vector index. The hybrid is a design choice, not a gap: use the cheapest retrieval that can be exact, and add embeddings only where meaning matters. The origin is two pieces of real work, a deterministic field-rep assistant and an experiment in which a small model kept every figure but changed the meaning ("€28 a month at stake" became "costs €28 a month").
 
 ## How it works
 
 ```
-question -> retrieve (facts for the named store or region; nothing named = refuse, model not called)
-         -> model drafts from ONLY those facts
-         -> guard: every figure and store name must come from the facts; no advice or opinion; length limit
-         -> rejected? retry once, telling the model why
-         -> still rejected? answer with the facts verbatim (status "fallback")
-every turn logged: question, facts used, drafts rejected and why, tokens, estimated cost, model, status
+question
+  ├─ stores:   retrieve exact facts for the named store or region (nothing named = refuse, model not called)
+  └─ handbook: embed the question, take the top chunks above a similarity threshold (nothing close = "not in the handbook")
+        -> model drafts from ONLY those facts or chunks
+        -> guard
+             stores:   every figure and store name must come from the facts; no advice or opinion; length limit
+             handbook: must cite retrieved chunk ids; figures only from the cited text; no added opinion;
+                       every sentence must be supported by the cited text
+        -> rejected? retry once, telling the model why
+        -> still rejected? answer with the source verbatim (stores: the facts; handbook: the best chunk with its id)
+every turn is logged: question, sources, rejected drafts and why, tokens, estimated cost, model, status, timestamp
 ```
 
-- `grounded/retrieve.py`: deterministic retrieval, so a miss is easy to debug (no embeddings needed at this size).
-- `grounded/guard.py`: the check. It is the point of the project.
-- `grounded/models.py`: a `Model` protocol with stand-ins (`StubModel`; `LyingStub`, `StubbornLiar`, `AdviceStub`,
-  `InventingStub` as deliberately bad models) and `AnthropicModel` for a real one.
-- `grounded/assistant.py`: the loop, the logging and **approvals**: an action (a follow-up email draft) is only *proposed*;
-  nothing is saved until a named person approves it, and it cannot be approved twice.
-- `grounded/evaluate.py`: scores a model on 68 cases generated from the data (so expected figures are never typed by hand):
-  grounded rate, exact-figure rate, refusal accuracy, fallback rate, attempts, tokens, estimated cost.
+| File | What it does |
+|---|---|
+| `grounded/retrieve.py`, `facts.py`, `data.py` | Structured facts from seeded synthetic data |
+| `grounded/rag.py`, `corpus.py` | Embedder interface, TF-IDF index, citation guard, handbook assistant |
+| `grounded/guard.py` | The structured guard |
+| `grounded/models.py` | Model protocol; stand-ins (good and deliberately bad); `AnthropicModel` |
+| `grounded/assistant.py` | The loop, turn logging and **approvals** (an action is proposed; nothing happens until a named person approves it, once) |
+| `grounded/evaluate.py`, `evaluate_rag.py` | Evaluation harnesses |
+| `grounded/usage_report.py` | Usage and cost report from the turn log; time saved only from numbers you supply |
+| `web/` | A small web demo (standard library only) |
+| `tests/test_web_e2e.py` | Playwright end-to-end tests of the demo; they also produce the screenshots below |
 
-## Results on the offline evaluation
+## Results
 
-```powershell
-py -m grounded.evaluate
-```
+Reproduce with `py -m grounded.evaluate` and `py -m grounded.evaluate_rag`. These use stand-in models, so they test the harness and the guard, not a live model's quality.
+
+**Store figures** (68 questions generated from the data)
 
 | Model | Final answers grounded | Exact figures | Fallback rate | Mean attempts |
 |---|---|---|---|---|
-| stub (a good model) | 100% | 100% | 0% | 1.0 |
-| lying-stub (changes a figure, then behaves when told) | 100% | 100% | 0% | 1.8 |
-| stubborn-liar (always changes a figure) | 100% | 100% | 84% | 1.8 |
-| advice-stub (adds "you should...") | 100% | 100% | 100% | 2.0 |
-| inventing-stub (adds a claim about a store) | 100% | 100% | 95% | 1.95 |
+| good stub | 100% | 100% | 0% | 1.0 |
+| lies once, behaves when told | 100% | 100% | 0% | 1.8 |
+| always lies | 100% | 100% | 84% | 1.8 |
+| adds advice | 100% | 100% | 100% | 2.0 |
+| invents a claim | 100% | 100% | 95% | 1.95 |
 
-A bad model costs extra attempts and falls back to fixed text, but a wrong figure never reaches the user.
+**Handbook** (26 questions: 23 answerable, 3 not in the handbook)
 
-**Known limit, tested on purpose:** the name check cannot catch an invented claim about a store that is already in the
-facts (the inventing stub escapes in about 5% of cases, when the question is about the store it praises). Catching that
-needs a second check such as a claim-level entailment model, a reviewer model, or a human; this repo does not pretend the
-simple guard solves it.
+| | recall@1 | recall@3 | MRR | Unanswerable refused |
+|---|---|---|---|---|
+| TF-IDF baseline | 82.6% | 95.7% | 0.891 | 100% |
+
+| Model | Right source cited | Final answers grounded | Fallback rate |
+|---|---|---|---|
+| good stub | 82.6% | 100% | 0% |
+| invents a rule ("up to 7 days") | 82.6% | 100% | 100% |
+| forgets to cite | 82.6% | 100% | 100% |
+
+The four first-rank misses are real: questions where two chunks of one document compete (for example the Tier 1 and Tier 2 cooler rules). That is what a better embedder is for; `SentenceTransformerEmbedder` is a drop-in, and `evaluate_rag` will tell you whether it helps.
+
+**Known limits, tested on purpose:** the structured name check cannot catch an invented claim about a store that is already in the facts (about 5% escape in the evaluation); the handbook's sentence-support check is lexical, so a paraphrase that reuses the source's words but reverses its meaning could pass. Closing that gap needs an entailment model, a second reviewer or a human, and this repo says so rather than pretending otherwise.
+
+## The demo
+
+```powershell
+py web/server.py          # http://127.0.0.1:8770
+```
+
+| | |
+|---|---|
+| ![Answer with its sources](docs/img/01-answer-with-sources.png) | ![Handbook answer with a citation](docs/img/03-handbook-citations.png) |
+| ![Not in the handbook](docs/img/04-not-in-the-handbook.png) | ![An action waiting for, then given, approval](docs/img/05-approval.png) |
 
 ## Run it
 
 ```powershell
 py -m pip install -r requirements.txt
-py -m pytest -q                 # 14 tests, offline
-py -m grounded.evaluate         # the table above
+py -m pytest -q                       # 40 tests; the browser tests skip if no browser is available
+py -m playwright install chromium     # once, for the browser tests
+SCREENSHOTS=docs/img py -m pytest tests/test_web_e2e.py     # regenerate the screenshots
+py -m grounded.evaluate
+py -m grounded.evaluate_rag
+py -m grounded.usage_report turns.jsonl --baseline-minutes <measured> --assisted-minutes <measured>
 ```
 
-With a real model (this sends only the synthetic facts and the question to the API):
+With a real model (this sends only synthetic text to the API):
 
 ```powershell
 py -m pip install anthropic
 $env:ANTHROPIC_API_KEY = "<your key>"
-$env:GROUNDED_MODEL = "claude-haiku-5-5"      # optional; this is the default
 py -m grounded.evaluate --anthropic
+py -m grounded.evaluate_rag --anthropic
 ```
 
-The Anthropic adapter is unit-tested with a fake client; I have not run it against the live API in this repository, so
-treat any live result as yours to measure.
+The Anthropic adapters are unit-tested against a fake client. I have not run them against the live API in this repository, so treat any live result as yours to measure.
 
-## What it shows
+## Responsible use
 
-Retrieval-grounded answering, an explicit output guard with retry-then-fallback, a model-agnostic adapter, an evaluation
-harness with deliberately failing models, turn-level logging with a cost estimate, and human approval for actions.
+The assistant never writes a figure itself, never acts without a named approver, logs every turn, and says when it cannot answer. For the data-protection and EU AI Act reasoning behind a real deployment of this pattern, see the `rep-brief-agent` repository's `docs/DATA_PROTECTION_AND_AI_ACT.md`.

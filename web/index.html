@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grounded answers demo</title>
+<style>
+  :root { --ink:#1b2430; --soft:#5b6675; --line:#d9dee5; --bg:#f4f6f8; --card:#fff; --ok:#1c7c4d; --warn:#b36b00; --bad:#b3261e; --accent:#2457a6; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 "Segoe UI", system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:18px 28px; background:#fff; border-bottom:1px solid var(--line); }
+  header h1 { margin:0; font-size:20px; } header p { margin:2px 0 0; color:var(--soft); font-size:13px; }
+  main { display:grid; grid-template-columns: 1fr 1fr; gap:20px; padding:22px 28px; max-width:1180px; margin:auto; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px 20px; }
+  h2 { margin:0 0 10px; font-size:15px; text-transform:uppercase; letter-spacing:.04em; color:var(--soft); }
+  label { display:block; font-size:12px; color:var(--soft); margin:10px 0 3px; }
+  input, select, button { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  input[type=text] { width:100%; }
+  button { background:var(--accent); color:#fff; border:0; cursor:pointer; margin-top:10px; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button.secondary { background:#fff; color:var(--accent); border:1px solid var(--accent); }
+  .row { display:flex; gap:10px; } .row > * { flex:1; }
+  #answer { margin-top:16px; border:1px solid var(--line); border-radius:8px; padding:12px 14px; min-height:84px; background:#fbfcfd; }
+  .badge { display:inline-block; padding:2px 10px; border-radius:999px; font-size:12px; font-weight:600; color:#fff; }
+  .ok { background:var(--ok); } .fallback { background:var(--warn); } .refused, .no_answer { background:var(--bad); }
+  .meta { color:var(--soft); font-size:12px; margin-top:8px; }
+  details { margin-top:10px; font-size:13px; } summary { cursor:pointer; color:var(--accent); }
+  ul { margin:6px 0 0 18px; padding:0; }
+  .examples button { margin:4px 6px 0 0; padding:4px 10px; font-size:12px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; } td, th { border-bottom:1px solid var(--line); padding:5px 6px; text-align:left; }
+  #pending, #outbox { margin-top:10px; font-size:13px; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Grounded answers: figures that cannot drift</h1>
+  <p>Synthetic data only. Pick a model, even a deliberately bad one, and watch the guard accept it, retry it, or replace it with the source.</p>
+</header>
+<main>
+  <section aria-label="Ask">
+    <h2>Ask</h2>
+    <div class="row">
+      <div><label for="mode">Source</label>
+        <select id="mode"><option value="stores">Store figures (structured)</option><option value="handbook">Handbook (document retrieval)</option></select></div>
+      <div><label for="model">Model</label><select id="model"></select></div>
+    </div>
+    <label for="question">Question</label>
+    <input id="question" type="text" value="What is missing at Alderford?" autocomplete="off">
+    <button id="ask">Ask</button>
+    <div class="examples" id="examples"></div>
+    <div id="answer" aria-live="polite"><span class="meta">The answer appears here.</span></div>
+  </section>
+  <section aria-label="Actions">
+    <h2>Actions need a person's OK</h2>
+    <p class="meta">The assistant may propose a follow-up email. Nothing is saved until a named person approves it.</p>
+    <div class="row">
+      <div><label for="store">Store id</label><input id="store" type="text" value="S001"></div>
+      <div><label for="by">Approver</label><input id="by" type="text" value="alex.reviewer"></div>
+    </div>
+    <div class="row"><button id="propose" class="secondary">Propose follow-up</button><button id="approve" disabled>Approve</button></div>
+    <div id="pending"></div>
+    <h2 style="margin-top:20px">Outbox</h2>
+    <div id="outbox" class="meta">Empty.</div>
+  </section>
+</main>
+<script>
+const MODELS = __MODELS__;
+const EXAMPLES = {
+  stores: ["What is missing at Alderford?", "What is the distribution at Beechmont?", "How is region North doing?", "Tell me a joke"],
+  handbook: ["How many photos does an audit need?", "When is a weekly store overdue?", "What are the bonus pass lines?", "What is the company holiday allowance?"]
+};
+const $ = (id) => document.getElementById(id);
+let pendingId = null;
+function fill() {
+  const mode = $("mode").value;
+  $("model").innerHTML = MODELS[mode].map((m) => `<option>${m}</option>`).join("");
+  $("examples").innerHTML = EXAMPLES[mode].map((q) => `<button class="secondary" type="button">${q}</button>`).join("");
+  $("examples").querySelectorAll("button").forEach((b) => b.onclick = () => { $("question").value = b.textContent; ask(); });
+}
+async function post(url, body) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return { ok: r.ok, data: await r.json() };
+}
+function esc(s) { return String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c])); }
+async function ask() {
+  const { data } = await post("/api/ask", { question: $("question").value, mode: $("mode").value, model: $("model").value });
+  const label = { ok: "grounded", fallback: "fallback: model rejected", refused: "refused", no_answer: "not in the handbook" }[data.status] || data.status;
+  const problems = (data.problems || []).map((p, i) => `<li>attempt ${i + 1}: ${p.map(esc).join("; ")}</li>`).join("");
+  $("answer").innerHTML = `<span class="badge ${data.status}" id="status">${label}</span>
+    <p id="text">${esc(data.text)}</p>
+    <div class="meta">attempts: <span id="attempts">${data.attempts}</span>${data.tokens ? ` · tokens: ${data.tokens} · est. cost $${data.cost_usd}` : ""}</div>
+    ${data.sources && data.sources.length ? `<details open><summary>Sources used</summary><ul id="sources">${data.sources.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></details>` : ""}
+    ${problems ? `<details open><summary>Why the model's draft was rejected</summary><ul id="problems">${problems}</ul></details>` : ""}`;
+}
+$("mode").onchange = fill;
+$("ask").onclick = ask;
+$("question").onkeydown = (e) => { if (e.key === "Enter") ask(); };
+$("propose").onclick = async () => {
+  const { ok, data } = await post("/api/propose", { store_id: $("store").value });
+  if (!ok) { $("pending").textContent = "Unknown store."; $("approve").disabled = true; return; }
+  pendingId = data.action_id; $("approve").disabled = false;
+  $("pending").textContent = `Pending ${data.action_id} (not sent):\n${data.body}`;
+};
+$("approve").onclick = async () => {
+  const { ok, data } = await post("/api/approve", { action_id: pendingId, by: $("by").value });
+  if (!ok) { $("pending").textContent = `Not approved: ${data.error}`; return; }
+  $("pending").textContent = `Approved by ${data.approved_by}.`; $("approve").disabled = true; pendingId = null;
+  const out = await (await fetch("/api/outbox")).json();
+  $("outbox").innerHTML = `<table id="outbox-table"><tr><th>Action</th><th>Store</th><th>Approved by</th></tr>${out.map((a) => `<tr><td>${a.kind}</td><td>${a.store_id}</td><td>${esc(a.approved_by)}</td></tr>`).join("")}</table>`;
+};
+fill();
+</script>
+</body>
+</html>

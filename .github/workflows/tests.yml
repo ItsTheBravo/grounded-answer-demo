@@ -11,5 +11,12 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install -r requirements.txt
-      - run: python -m pytest -q
+      - run: python -m playwright install --with-deps chromium
+      - run: SCREENSHOTS=docs/img python -m pytest -q
       - run: python -m grounded.evaluate
+      - run: python -m grounded.evaluate_rag
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: docs/img/*.png
+          retention-days: 14

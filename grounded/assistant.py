@@ -9,6 +9,7 @@ import json
 import time
 import uuid
 from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .data import Dataset, generate
@@ -106,6 +107,6 @@ class Assistant:
     def _log(self, question: str, result: Answer) -> None:
         if not self.log_path:
             return
-        row = {"question": question, **asdict(result), "cost_usd": round(result.cost_usd, 6), "model": self.model.name}
+        row = {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "question": question, **asdict(result), "cost_usd": round(result.cost_usd, 6), "model": self.model.name}
         with self.log_path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
