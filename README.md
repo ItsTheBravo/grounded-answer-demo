@@ -55,19 +55,24 @@ Reproduce with `py -m grounded.evaluate` and `py -m grounded.evaluate_rag`. Thes
 | adds advice | 100% | 100% | 100% | 2.0 |
 | invents a claim | 100% | 100% | 95% | 1.95 |
 
-**Handbook** (26 questions: 23 answerable, 3 not in the handbook)
+**Handbook** (26 questions: 23 answerable, 3 not in the handbook). Two embedders, run on 30 Nov 2026
+(`docs/results/rag_embedders_2026-11-30.jsonl`; reproduce with `py -m grounded.evaluate_rag [--embedder sentence-transformers]`):
 
-| | recall@1 | recall@3 | MRR | Unanswerable refused |
+| Embedder | recall@1 | recall@3 | MRR | Unanswerable refused |
 |---|---|---|---|---|
 | TF-IDF baseline | 82.6% | 95.7% | 0.891 | 100% |
+| `sentence-transformers/all-MiniLM-L6-v2` (real embeddings) | 91.3% | 100% | 0.957 | 100% |
 
-| Model | Right source cited | Final answers grounded | Fallback rate |
+Read these with care. The question set is small (26) and I wrote the answer labels. The "not in the handbook" similarity
+threshold for MiniLM (0.34) was chosen by looking at this same set, so its refusal figure is indicative, not held out. One of
+MiniLM's two first-rank misses is a labelling ambiguity (the pricing-error question matches two adjacent chunks of one
+document). What the numbers do show is that the harness can tell you whether a better embedder helps, and by how much.
+
+| Model (with either embedder) | Right source cited | Final answers grounded | Fallback rate |
 |---|---|---|---|
-| good stub | 82.6% | 100% | 0% |
-| invents a rule ("up to 7 days") | 82.6% | 100% | 100% |
-| forgets to cite | 82.6% | 100% | 100% |
-
-The four first-rank misses are real: questions where two chunks of one document compete (for example the Tier 1 and Tier 2 cooler rules). That is what a better embedder is for; `SentenceTransformerEmbedder` is a drop-in, and `evaluate_rag` will tell you whether it helps.
+| good stub | equals recall@1 | 100% | 0% |
+| invents a rule ("up to 7 days") | equals recall@1 | 100% | 100% |
+| forgets to cite | equals recall@1 | 100% | 100% |
 
 **Known limits, tested on purpose:** the structured name check cannot catch an invented claim about a store that is already in the facts (about 5% escape in the evaluation); the handbook's sentence-support check is lexical, so a paraphrase that reuses the source's words but reverses its meaning could pass. Closing that gap needs an entailment model, a second reviewer or a human, and this repo says so rather than pretending otherwise.
 
@@ -107,4 +112,4 @@ The Anthropic adapters are unit-tested against a fake client. I have not run the
 
 ## Responsible use
 
-The assistant never writes a figure itself, never acts without a named approver, logs every turn, and says when it cannot answer. For the data-protection and EU AI Act reasoning behind a real deployment of this pattern, see the `rep-brief-agent` repository's `docs/DATA_PROTECTION_AND_AI_ACT.md`.
+The assistant never writes a figure itself, never acts without a named approver, logs every turn, and says when it cannot answer. For a reusable data-protection and EU AI Act checklist for deploying this pattern, see the `rep-brief-agent` repository's `docs/ASSISTANT_GOVERNANCE_CHECKLIST.md`.

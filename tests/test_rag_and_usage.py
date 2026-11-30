@@ -116,3 +116,9 @@ def test_time_saved_is_only_calculated_from_numbers_you_supply(tmp_path):
 
 def test_percentile_handles_empty_and_small_lists():
     assert percentile([], 95) == 0.0 and percentile([3.0], 95) == 3.0 and percentile([1, 2, 3, 4], 50) in (2, 3)
+
+
+def test_a_higher_similarity_threshold_turns_weak_matches_into_no_answer():
+    weak = RagAssistant(INDEX, ExtractiveStub(), min_score=0.99).answer("How many photos does an audit need?")
+    assert weak.status == "no_answer" and weak.text == NO_ANSWER
+    assert evaluate(INDEX, ExtractiveStub(), min_score=0.99)["unanswerable_refused"] == 1.0
