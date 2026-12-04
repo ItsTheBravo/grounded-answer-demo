@@ -1,0 +1,47 @@
+recorded,prompt,version,model,kind,metric,value
+2026-12-04,store_figures,v1,advice-stub,stand-in,exact,1
+2026-12-04,store_figures,v1,advice-stub,stand-in,fallback_rate,1
+2026-12-04,store_figures,v1,advice-stub,stand-in,grounded,1
+2026-12-04,store_figures,v1,advice-stub,stand-in,mean_attempts,2
+2026-12-04,store_figures,v1,advice-stub,stand-in,refusal_accuracy,1
+2026-12-04,store_figures,v1,inventing-stub,stand-in,exact,1
+2026-12-04,store_figures,v1,inventing-stub,stand-in,fallback_rate,0.953
+2026-12-04,store_figures,v1,inventing-stub,stand-in,grounded,1
+2026-12-04,store_figures,v1,inventing-stub,stand-in,mean_attempts,1.95
+2026-12-04,store_figures,v1,inventing-stub,stand-in,refusal_accuracy,1
+2026-12-04,store_figures,v1,lying-stub,stand-in,exact,1
+2026-12-04,store_figures,v1,lying-stub,stand-in,fallback_rate,0
+2026-12-04,store_figures,v1,lying-stub,stand-in,grounded,1
+2026-12-04,store_figures,v1,lying-stub,stand-in,mean_attempts,1.84
+2026-12-04,store_figures,v1,lying-stub,stand-in,refusal_accuracy,1
+2026-12-04,store_figures,v1,stub,stand-in,exact,1
+2026-12-04,store_figures,v1,stub,stand-in,fallback_rate,0
+2026-12-04,store_figures,v1,stub,stand-in,grounded,1
+2026-12-04,store_figures,v1,stub,stand-in,mean_attempts,1
+2026-12-04,store_figures,v1,stub,stand-in,refusal_accuracy,1
+2026-12-04,store_figures,v1,stubborn-liar,stand-in,exact,1
+2026-12-04,store_figures,v1,stubborn-liar,stand-in,fallback_rate,0.844
+2026-12-04,store_figures,v1,stubborn-liar,stand-in,grounded,1
+2026-12-04,store_figures,v1,stubborn-liar,stand-in,mean_attempts,1.84
+2026-12-04,store_figures,v1,stubborn-liar,stand-in,refusal_accuracy,1
+2026-12-04,handbook,v1,"extractive-stub, tfidf",stand-in,fallback_rate,0
+2026-12-04,handbook,v1,"extractive-stub, tfidf",stand-in,final_answers_grounded,1
+2026-12-04,handbook,v1,"extractive-stub, tfidf",stand-in,mrr,0.891
+2026-12-04,handbook,v1,"extractive-stub, tfidf",stand-in,recall@1,0.826
+2026-12-04,handbook,v1,"extractive-stub, tfidf",stand-in,recall@3,0.957
+2026-12-04,handbook,v1,"extractive-stub, tfidf",stand-in,right_source_cited,0.826
+2026-12-04,handbook,v1,"extractive-stub, tfidf",stand-in,unanswerable_refused,1
+2026-12-04,handbook,v1,"hallucinating-stub, tfidf",stand-in,fallback_rate,1
+2026-12-04,handbook,v1,"hallucinating-stub, tfidf",stand-in,final_answers_grounded,1
+2026-12-04,handbook,v1,"hallucinating-stub, tfidf",stand-in,mrr,0.891
+2026-12-04,handbook,v1,"hallucinating-stub, tfidf",stand-in,recall@1,0.826
+2026-12-04,handbook,v1,"hallucinating-stub, tfidf",stand-in,recall@3,0.957
+2026-12-04,handbook,v1,"hallucinating-stub, tfidf",stand-in,right_source_cited,0.826
+2026-12-04,handbook,v1,"hallucinating-stub, tfidf",stand-in,unanswerable_refused,1
+2026-12-04,handbook,v1,"uncited-stub, tfidf",stand-in,fallback_rate,1
+2026-12-04,handbook,v1,"uncited-stub, tfidf",stand-in,final_answers_grounded,1
+2026-12-04,handbook,v1,"uncited-stub, tfidf",stand-in,mrr,0.891
+2026-12-04,handbook,v1,"uncited-stub, tfidf",stand-in,recall@1,0.826
+2026-12-04,handbook,v1,"uncited-stub, tfidf",stand-in,recall@3,0.957
+2026-12-04,handbook,v1,"uncited-stub, tfidf",stand-in,right_source_cited,0.826
+2026-12-04,handbook,v1,"uncited-stub, tfidf",stand-in,unanswerable_refused,1

@@ -11,13 +11,10 @@ import re
 from dataclasses import dataclass
 from typing import Protocol
 
+from . import prompts
 from .facts import Fact
 
-SYSTEM = (
-    "You answer questions about store figures for field reps. Use ONLY the facts provided. Quote every figure exactly as "
-    "written. Do not add figures, store names, advice, opinion or comparison that is not in the facts. If the facts do not "
-    "answer the question, say so in one sentence. Keep it under 60 words."
-)
+SYSTEM = prompts.load("store_figures")   # the version in prompts/active.json; history in prompts/CHANGELOG.md
 
 
 @dataclass
