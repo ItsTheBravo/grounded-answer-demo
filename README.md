@@ -1,5 +1,7 @@
 # Grounded answers: exact figures, cited documents, a guard, an evaluation harness and approvals
 
+[![tests](https://github.com/ItsTheBravo/grounded-answer-demo/actions/workflows/tests.yml/badge.svg)](https://github.com/ItsTheBravo/grounded-answer-demo/actions/workflows/tests.yml) [![prompt-gate](https://github.com/ItsTheBravo/grounded-answer-demo/actions/workflows/prompt-gate.yml/badge.svg)](https://github.com/ItsTheBravo/grounded-answer-demo/actions/workflows/prompt-gate.yml) [![Runs from a clean clone](https://github.com/ItsTheBravo/grounded-answer-demo/actions/workflows/run-from-clone.yml/badge.svg)](https://github.com/ItsTheBravo/grounded-answer-demo/actions/workflows/run-from-clone.yml)
+
 A small, fully tested pattern for putting a language model in front of facts that must not drift. It has two halves:
 
 - **Store figures (structured):** deterministic retrieval of exact facts, a model drafts from only those facts, a guard checks every figure and name, one retry with the reasons, then fixed text built by code.
@@ -56,7 +58,7 @@ Reproduce with `py -m grounded.evaluate` and `py -m grounded.evaluate_rag`. Thes
 | invents a claim | 100% | 100% | 95% | 1.95 |
 
 **Handbook** (26 questions: 23 answerable, 3 not in the handbook). Two embedders, run on 30 Nov 2026
-(`docs/results/rag_embedders_2026-11-30.jsonl`; reproduce with `py -m grounded.evaluate_rag [--embedder sentence-transformers]`):
+([docs/results/rag_embedders_2026-11-30.jsonl](docs/results/rag_embedders_2026-11-30.jsonl); reproduce with `py -m grounded.evaluate_rag [--embedder sentence-transformers]`, or the manual `embedder-eval.yml` workflow):
 
 | Embedder | recall@1 | recall@3 | MRR | Unanswerable refused |
 |---|---|---|---|---|
@@ -76,6 +78,24 @@ document). What the numbers do show is that the harness can tell you whether a b
 
 **Known limits, tested on purpose:** the structured name check cannot catch an invented claim about a store that is already in the facts (about 5% escape in the evaluation); the handbook's sentence-support check is lexical, so a paraphrase that reuses the source's words but reverses its meaning could pass. Closing that gap needs an entailment model, a second reviewer or a human, and this repo says so rather than pretending otherwise.
 
+## Prompt change control
+
+The two prompts the real adapters send are versioned files in [prompts/](prompts/), loaded from the version named in
+`prompts/active.json`. A released version is never edited: a change is a new version with a
+[changelog](prompts/CHANGELOG.md) section. Results are recorded per version in [prompts/RESULTS.md](prompts/RESULTS.md).
+
+`python -m grounded.prompt_gate` runs in CI ([prompt-gate.yml](.github/workflows/prompt-gate.yml)) on every change to a
+prompt or to the code. It fails when:
+
+- a released prompt file was edited;
+- a version dropped a required phrase ("only the facts", "cite the excerpt id"), or has no changelog section;
+- a version after v1 is live without a recorded real-model run;
+- any offline metric is worse than the last recorded run.
+
+The stand-in models don't read the prompt, so the offline metrics guard the retrieval, guard and fallback code. The
+real-model run is what tests a prompt's wording, and no real-model run is recorded yet. [prompts/README.md](prompts/README.md)
+has the steps for changing a prompt.
+
 ## The demo
 
 ```powershell
@@ -87,17 +107,43 @@ py web/server.py          # http://127.0.0.1:8770
 | ![Answer with its sources](docs/img/01-answer-with-sources.png) | ![Handbook answer with a citation](docs/img/03-handbook-citations.png) |
 | ![Not in the handbook](docs/img/04-not-in-the-handbook.png) | ![An action waiting for, then given, approval](docs/img/05-approval.png) |
 
-## Run it
+## How to run it
 
+You need Git and Python 3.12.
+
+**Windows (PowerShell)**
 ```powershell
-py -m pip install -r requirements.txt
-py -m pytest -q                       # 41 tests; the browser tests skip if no browser is available
-py -m playwright install chromium     # once, for the browser tests
-SCREENSHOTS=docs/img py -m pytest tests/test_web_e2e.py     # regenerate the screenshots
-py -m grounded.evaluate
-py -m grounded.evaluate_rag
-py -m grounded.usage_report turns.jsonl --baseline-minutes <measured> --assisted-minutes <measured>
+git clone https://github.com/ItsTheBravo/grounded-answer-demo.git
+cd grounded-answer-demo
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m playwright install chromium     # once, for the browser tests
+python -m pytest -q                       # 49 tests; the browser tests skip if no browser is available
+python -m grounded.prompt_gate
+python -m grounded.evaluate
+python -m grounded.evaluate_rag
 ```
+If PowerShell blocks `Activate.ps1`, skip it and type `.venv\Scripts\python` in place of `python`.
+
+**macOS**
+```bash
+git clone https://github.com/ItsTheBravo/grounded-answer-demo.git
+cd grounded-answer-demo
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m playwright install chromium
+python -m pytest -q
+python -m grounded.prompt_gate
+python -m grounded.evaluate
+python -m grounded.evaluate_rag
+```
+
+The `run-from-clone` workflow runs these steps on Windows and macOS whenever this section or the requirements change.
+To regenerate the screenshots, set `SCREENSHOTS` to `docs/img` and run `python -m pytest tests/test_web_e2e.py`
+(PowerShell: `$env:SCREENSHOTS = "docs/img"`). For a usage report from a turn log, run `python -m grounded.usage_report
+turns.jsonl --baseline-minutes <measured> --assisted-minutes <measured>`.
 
 With a real model (this sends only synthetic text to the API):
 
@@ -116,3 +162,14 @@ checked, its numbers and date will go in the Results section; until then treat a
 ## Responsible use
 
 The assistant never writes a figure itself, never acts without a named approver, logs every turn, and says when it cannot answer. For a reusable data-protection and EU AI Act checklist for deploying this pattern, see the `rep-brief-agent` repository's `docs/ASSISTANT_GOVERNANCE_CHECKLIST.md`.
+
+## What this proves
+
+- Putting a language model in front of figures that must not drift: exact retrieval for figures, a guard on every
+  draft, one retry with the reasons, then fixed text; for documents, citations checked sentence by sentence.
+- Evaluation that shows the guards working: deliberately bad stand-in models, a retrieval comparison of TF-IDF against
+  real embeddings, and the known limits stated rather than hidden.
+- LLMOps discipline: versioned, locked prompts with a changelog, a CI gate that fails on a regression, results recorded
+  per version, and approvals before any action.
+
+Built with Claude Code and GitHub Copilot.
