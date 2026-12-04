@@ -18,6 +18,7 @@ from typing import Protocol
 
 import numpy as np
 
+from . import prompts
 from .corpus import Chunk
 from .facts import numbers_in
 from .guard import OPINION, Verdict
@@ -131,9 +132,7 @@ class UncitedStub(ExtractiveStub):
 class AnthropicRagModel:
     """The real model: needs `pip install anthropic` and ANTHROPIC_API_KEY. Not exercised by the tests."""
 
-    SYSTEM = ("Answer the question using ONLY the numbered excerpts. After every sentence cite the excerpt id in square "
-              "brackets, like [photo-standards.1]. Use no figure, name or claim that is not in the excerpts. If they do not "
-              "answer the question, say so. Be brief.")
+    SYSTEM = prompts.load("handbook")   # the version in prompts/active.json; history in prompts/CHANGELOG.md
 
     def __init__(self, model: str | None = None, client=None) -> None:
         import os
